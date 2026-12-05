@@ -4,6 +4,7 @@ pub enum FunctionTypes {
     Project,
     Tip,
     Where,
+    Set,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,14 +24,14 @@ impl ParseFile {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Function {
-    pub func_type: FunctionTypes,
-    pub func_args: Vec<String>,
+    pub ftype: FunctionTypes,
+    pub args: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Command {
-    pub command_type: CommandTypes,
-    pub command_func: Function,
+    pub ctype: CommandTypes,
+    pub func: Function,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -65,8 +66,8 @@ pub enum Value {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Condition {
     pub operator: String,
-    pub operand_lt: Value,
-    pub operand_rt: Value,
+    pub lhs: Value,
+    pub rhs: Value,
 }
 
 // No negative conditions possible, add `NOT`

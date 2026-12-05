@@ -5,22 +5,23 @@ pub mod types;
 pub use tip_cli::TipCli;
 pub use types::*;
 
-// TODO: Replace enums with Self where possible
 impl FunctionTypes {
     pub const fn to_str(&self) -> &'static str {
         match &self {
-            FunctionTypes::All => "@all",
-            FunctionTypes::Project => "@project",
-            FunctionTypes::Tip => "@tip",
-            FunctionTypes::Where => "@where",
+            Self::All => "@all",
+            Self::Project => "@project",
+            Self::Tip => "@tip",
+            Self::Where => "@where",
+            Self::Set => "@set",
         }
     }
-    pub fn new(function: &str) -> Result<FunctionTypes, String> {
+    pub fn new(function: &str) -> Result<Self, String> {
         match function {
-            "@all" => Ok(FunctionTypes::All),
-            "@project" => Ok(FunctionTypes::Project),
-            "@tip" => Ok(FunctionTypes::Tip),
-            "@where" => Ok(FunctionTypes::Where),
+            "@all" => Ok(Self::All),
+            "@project" => Ok(Self::Project),
+            "@tip" => Ok(Self::Tip),
+            "@where" => Ok(Self::Where),
+            "@set" => Ok(Self::Set),
             other => Err(format!("Error: invalid function: {other}")),
         }
     }
@@ -34,7 +35,7 @@ impl fmt::Display for FunctionTypes {
 }
 
 impl Function {
-    pub fn new(func: &str, args: Vec<String>) -> Result<Function, String> {
+    pub fn new(func: &str, args: Vec<String>) -> Result<Self, String> {
         let fn_type = FunctionTypes::new(func)?;
         match fn_type {
             FunctionTypes::All | FunctionTypes::Project => {
@@ -42,9 +43,9 @@ impl Function {
                 if !args.is_empty() {
                     return Err("Wrong number of arguments provided: expected none.".to_string());
                 }
-                Ok(Function {
-                    func_args: args.clone(),
-                    func_type: fn_type,
+                Ok(Self {
+                    args,
+                    ftype: fn_type,
                 })
             }
             FunctionTypes::Tip => {
@@ -61,24 +62,28 @@ impl Function {
                 if !(1..=10).contains(&critical) {
                     return Err("Value of critical can only be between 1 and 10.".to_string());
                 }
-                Ok(Function {
-                    func_args: args,
-                    func_type: fn_type,
+                Ok(Self {
+                    args,
+                    ftype: fn_type,
                 })
             }
             FunctionTypes::Where => {
                 // @where is going to take max 9 arguments and min 3 arguments.
-                if args.len() < 3 && args.len() > 9 {
+                if args.len() < 3 || args.len() > 9 {
                     return Err(
                         "Wrong number of arguments provided: expected at least 3 and <= 9"
                             .to_string(),
                     );
                 }
-                Ok(Function {
-                    func_args: args,
-                    func_type: fn_type,
+                Ok(Self {
+                    args,
+                    ftype: fn_type,
                 })
             }
+            _ => Ok(Self {
+                args: vec!["NOT".to_string(), "IMPLIMENTED".to_string()],
+                ftype: FunctionTypes::All,
+            }),
         }
     }
 }
@@ -86,18 +91,18 @@ impl Function {
 impl CommandTypes {
     pub const fn to_str(&self) -> &'static str {
         match &self {
-            CommandTypes::Create => "create",
-            CommandTypes::Delete => "delete",
-            CommandTypes::Update => "update",
-            CommandTypes::Show => "show",
+            Self::Create => "create",
+            Self::Delete => "delete",
+            Self::Update => "update",
+            Self::Show => "show",
         }
     }
-    pub fn new(cmd: &str) -> Result<CommandTypes, String> {
+    pub fn new(cmd: &str) -> Result<Self, String> {
         match cmd {
-            "create" => Ok(CommandTypes::Create),
-            "delete" => Ok(CommandTypes::Delete),
-            "update" => Ok(CommandTypes::Update),
-            "show" => Ok(CommandTypes::Show),
+            "create" => Ok(Self::Create),
+            "delete" => Ok(Self::Delete),
+            "update" => Ok(Self::Update),
+            "show" => Ok(Self::Show),
             other => Err(format!("Error: invalid command: {other}")),
         }
     }
@@ -116,12 +121,12 @@ impl Command {
         cmd_str: &str,
         cmd_func_name: &str,
         cmd_func_args: Vec<String>,
-    ) -> Result<Command, String> {
+    ) -> Result<Self, String> {
         let function = Function::new(cmd_func_name, cmd_func_args)?;
         let cmd_type = CommandTypes::new(cmd_str)?;
-        Ok(Command {
-            command_type: cmd_type,
-            command_func: function,
+        Ok(Self {
+            ctype: cmd_type,
+            func: function,
         })
     }
 }
@@ -152,7 +157,7 @@ impl ParseFile {
         let mut is_val = false;
         for ch in content.chars() {
             match ch {
-                ParseFile::TOKEN_VARIABLE => {
+                Self::TOKEN_VARIABLE => {
                     if is_val {
                         values.insert(buffer_var.trim().to_string(), buffer_val.trim().to_string());
                     }
@@ -162,7 +167,7 @@ impl ParseFile {
                         buffer_var.clear();
                     }
                 }
-                ParseFile::TOKEN_ASSIGNMENT => {
+                Self::TOKEN_ASSIGNMENT => {
                     if !is_val {
                         is_val = true;
                         is_var = false;
@@ -187,7 +192,7 @@ impl ParseFile {
     }
 
     fn parse_meta_file(content: &str) -> Result<TipMeta, String> {
-        let parsed = ParseFile::parse_file(content);
+        let parsed = Self::parse_file(content);
         let project = match parsed.get("project") {
             Some(p) => p,
             _ => {
@@ -218,7 +223,7 @@ impl ParseFile {
     }
 
     fn parse_tip_file(content: &str, id: u32) -> Result<TipFile, String> {
-        let parsed = ParseFile::parse_file(content);
+        let parsed = Self::parse_file(content);
         let title = match parsed.get("title") {
             Some(p) => p,
             _ => {
@@ -313,8 +318,8 @@ impl Condition {
     pub fn new() -> Self {
         Self {
             operator: String::new(),
-            operand_lt: Value::Str(String::new()),
-            operand_rt: Value::Str(String::new()),
+            lhs: Value::Str(String::new()),
+            rhs: Value::Str(String::new()),
         }
     }
 
@@ -330,9 +335,9 @@ impl Condition {
     }
 
     pub fn compare(expr: Condition, file_parsed: TipFile) -> Result<bool, String> {
-        let op_rt_str = expr.operand_rt.get_val_string()?;
-        match expr.operand_lt.get_val_string()?.as_str() {
-            "id" => match expr.operand_rt.get_val_string() {
+        let op_rt_str = expr.rhs.get_val_string()?;
+        match expr.lhs.get_val_string()?.as_str() {
+            "id" => match expr.rhs.get_val_string() {
                 Ok(_) => {
                     let col = TipColTypes::new("id".to_string(), op_rt_str)?;
                     Ok(Self::_compare_internal(
@@ -343,10 +348,10 @@ impl Condition {
                 }
                 Err(e) => Err(e),
             },
-            "title" => match expr.operand_rt.get_val_string() {
+            "title" => match expr.rhs.get_val_string() {
                 Ok(_) => {
                     let col = TipColTypes::new("title".to_string(), op_rt_str)?;
-                    Ok(Condition::_compare_internal(
+                    Ok(Self::_compare_internal(
                         col,
                         file_parsed.title.clone(),
                         expr.operator.clone(),
@@ -354,10 +359,10 @@ impl Condition {
                 }
                 Err(e) => Err(e),
             },
-            "critical" => match expr.operand_rt.get_val_string() {
+            "critical" => match expr.rhs.get_val_string() {
                 Ok(_) => {
                     let col = TipColTypes::new("critical".to_string(), op_rt_str)?;
-                    Ok(Condition::_compare_internal(
+                    Ok(Self::_compare_internal(
                         col,
                         file_parsed.critical.clone(),
                         expr.operator.clone(),
@@ -365,10 +370,10 @@ impl Condition {
                 }
                 Err(e) => Err(e),
             },
-            "done" => match expr.operand_rt.get_val_string() {
+            "done" => match expr.rhs.get_val_string() {
                 Ok(_) => {
                     let col = TipColTypes::new("done".to_string(), op_rt_str)?;
-                    Ok(Condition::_compare_internal(
+                    Ok(Self::_compare_internal(
                         col,
                         file_parsed.done.clone(),
                         expr.operator.clone(),
@@ -380,16 +385,16 @@ impl Condition {
         }
     }
 
-    fn parse_condition(content: Vec<String>) -> Condition {
-        let mut main_condition = Condition::new();
+    fn parse_condition(content: Vec<String>) -> Self {
+        let mut main_condition = Self::new();
         for (i, ch) in content.iter().enumerate() {
-            if ch == Condition::IS
-                || ch == Condition::GT
-                || ch == Condition::LT
-                || ch == Condition::GE
-                || ch == Condition::LE
+            if ch == Self::IS
+                || ch == Self::GT
+                || ch == Self::LT
+                || ch == Self::GE
+                || ch == Self::LE
             {
-                main_condition = Condition::make_condition(
+                main_condition = Self::make_condition(
                     ch.to_string(),
                     <String as Clone>::clone(&content[i - 1]),
                     <String as Clone>::clone(&content[i + 1]),
@@ -400,47 +405,43 @@ impl Condition {
     }
 
     // Not using AST (even though current structure looks a little bit similar). Might change in future.
-    pub fn parse_expression(content: Vec<String>) -> Condition {
+    pub fn parse_expression(content: Vec<String>) -> Self {
         let mut start = 0;
-        let mut operand_lt = Condition::new();
-        let mut operand_rt = Condition::new();
+        let mut operand_lt = Self::new();
+        let mut operand_rt = Self::new();
         let mut operator = String::new();
         let main_exprs: Condition;
         for (i, ch) in content.iter().enumerate() {
-            if ch == Condition::AND || ch == Condition::OR {
+            if ch == Self::AND || ch == Self::OR {
                 operator = ch.to_string();
                 operand_lt = Self::parse_condition(content[start..i].to_vec().clone());
                 start += 1;
-            } else if (i == content.len() - 1)
-                && (operator == Condition::AND || operator == Condition::OR)
-            {
+            } else if (i == content.len() - 1) && (operator == Self::AND || operator == Self::OR) {
                 operand_rt = Self::parse_condition(content);
-                main_exprs = Condition::make_expression(operator, operand_lt, operand_rt);
+                main_exprs = Self::make_expression(operator, operand_lt, operand_rt);
                 return main_exprs;
-            } else if (i == content.len() - 1)
-                && (operator != Condition::AND || operator != Condition::OR)
-            {
-                main_exprs = Condition::parse_condition(content);
+            } else if (i == content.len() - 1) && (operator != Self::AND || operator != Self::OR) {
+                main_exprs = Self::parse_condition(content);
                 return main_exprs;
             }
         }
-        main_exprs = Condition::make_expression(operator, operand_lt, operand_rt);
+        main_exprs = Self::make_expression(operator, operand_lt, operand_rt);
         main_exprs
     }
 
     pub fn make_condition(operator: String, operand_lt: String, operand_rt: String) -> Self {
         Self {
             operator,
-            operand_lt: Value::Str(operand_lt),
-            operand_rt: Value::Str(operand_rt),
+            lhs: Value::Str(operand_lt),
+            rhs: Value::Str(operand_rt),
         }
     }
 
     pub fn make_expression(operator: String, operand_lt: Condition, operand_rt: Condition) -> Self {
         Self {
             operator,
-            operand_lt: Value::Con(Box::new(operand_lt)),
-            operand_rt: Value::Con(Box::new(operand_rt)),
+            lhs: Value::Con(Box::new(operand_lt)),
+            rhs: Value::Con(Box::new(operand_rt)),
         }
     }
 }
@@ -503,19 +504,19 @@ mod test {
     fn function_validation_equal_works() {
         let func_got = Function::new("@project", vec![]);
         let func_want = Function {
-            func_type: FunctionTypes::Project,
-            func_args: vec![],
+            ftype: FunctionTypes::Project,
+            args: vec![],
         };
         assert_eq!(func_got, Ok(func_want));
     }
     #[test]
     fn command_validation_equal_works() {
-        let _func_want = Function::new("@project", vec![])
+        let func_want = Function::new("@project", vec![])
             .expect("failed to create a function to make the command");
         let cmd_got = Command::new("create", "@project", vec![]);
         let cmd_want = Command {
-            command_type: CommandTypes::Create,
-            command_func: _func_want,
+            ctype: CommandTypes::Create,
+            func: func_want,
         };
         assert_eq!(cmd_got, Ok(cmd_want));
     }
@@ -635,8 +636,8 @@ mod test {
     fn test_compare_works() {
         let con = Condition {
             operator: "is".to_string(),
-            operand_lt: Value::Str("critical".to_string()),
-            operand_rt: Value::Str("10".to_string()),
+            lhs: Value::Str("critical".to_string()),
+            rhs: Value::Str("10".to_string()),
         };
         assert_eq!(
             Condition::compare(
@@ -655,8 +656,8 @@ mod test {
     fn test_compare_not_works() {
         let con = Condition {
             operator: "is".to_string(),
-            operand_lt: Value::Str("done".to_string()),
-            operand_rt: Value::Str("true".to_string()),
+            lhs: Value::Str("done".to_string()),
+            rhs: Value::Str("true".to_string()),
         };
         assert_ne!(
             Condition::compare(
@@ -680,8 +681,8 @@ mod test {
         ];
         let want = Condition {
             operator: String::from("is"),
-            operand_lt: Value::Str(String::from("title")),
-            operand_rt: Value::Str(String::from("hello world")),
+            lhs: Value::Str(String::from("title")),
+            rhs: Value::Str(String::from("hello world")),
         };
         let got = Condition::parse_condition(content);
         assert_eq!(want, got);
@@ -691,8 +692,8 @@ mod test {
         let content = vec!["done".to_string(), "is".to_string(), "5".to_string()];
         let want = Condition {
             operator: String::from("done"),
-            operand_lt: Value::Con(Box::default()),
-            operand_rt: Value::Con(Box::default()),
+            lhs: Value::Con(Box::default()),
+            rhs: Value::Con(Box::default()),
         };
         let got = Condition::parse_condition(content);
         assert_ne!(want, got);
@@ -710,18 +711,18 @@ mod test {
         ]);
         let lhs = Box::new(Condition {
             operator: "is".to_string(),
-            operand_lt: Value::Str("title".to_string()),
-            operand_rt: Value::Str("hello world".to_string()),
+            lhs: Value::Str("title".to_string()),
+            rhs: Value::Str("hello world".to_string()),
         });
         let rhs = Box::new(Condition {
             operator: "is".to_string(),
-            operand_lt: Value::Str("critical".to_string()),
-            operand_rt: Value::Str("4".to_string()),
+            lhs: Value::Str("critical".to_string()),
+            rhs: Value::Str("4".to_string()),
         });
         let want = Condition {
             operator: String::from("and"),
-            operand_lt: Value::Con(lhs),
-            operand_rt: Value::Con(rhs),
+            lhs: Value::Con(lhs),
+            rhs: Value::Con(rhs),
         };
         assert_eq!(want, got);
     }

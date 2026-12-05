@@ -134,5 +134,5 @@ These steps are for installation on bash/zsh.
     ```
 - Once it installs, make sure your `$PATH` variable has `~/.cargo/bin`. If not, add this to your `.bashrc` or `.zshrc`:
     ```bash
-    export PATH="~/.cargo/bin:$PATH"
+    export PATH="$HOME/.cargo/bin:$PATH"
     ```

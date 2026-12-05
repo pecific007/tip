@@ -13,7 +13,7 @@ pub struct TipCli {
 }
 
 impl TipCli {
-    pub fn init(cmd_args: &[String]) -> Result<TipCli, String> {
+    pub fn init(cmd_args: &[String]) -> Result<Self, String> {
         let home_dir = env::var("HOME")
             .map_err(|err| format!("Error: could not find the home directory: {err}"))?;
         let tip_dir = format!("{home_dir}/.tip");
@@ -29,7 +29,7 @@ impl TipCli {
             cmd_args[3].to_lowercase().as_str(),
             cmd_args[4..].to_vec(),
         )?;
-        Ok(TipCli {
+        Ok(Self {
             tip_dir,
             project_name,
             command,
@@ -37,8 +37,8 @@ impl TipCli {
     }
 
     pub fn perform(&self) -> Cursor {
-        match self.command.command_type {
-            CommandTypes::Create => match self.command.command_func.func_type {
+        match self.command.ctype {
+            CommandTypes::Create => match self.command.func.ftype {
                 FunctionTypes::Project => Cursor {
                     list: None,
                     ok: self.create_new_project(),
@@ -55,7 +55,7 @@ impl TipCli {
                     )),
                 },
             },
-            CommandTypes::Show => match self.command.command_func.func_type {
+            CommandTypes::Show => match self.command.func.ftype {
                 FunctionTypes::All => match self.show_all_tips() {
                     Ok(r) => Cursor {
                         list: Some(r),
@@ -82,6 +82,11 @@ impl TipCli {
                     ok: Err(String::from("Not implimented")),
                 },
             },
+            CommandTypes::Update => Cursor {
+                list: None,
+                ok: Err(String::from("UPDATE: Not implimented")),
+            },
+
             _ => Cursor {
                 list: None,
                 ok: Err(String::from("Not implemented")),
@@ -116,7 +121,7 @@ impl TipCli {
             .map_err(|e| format!("Error opening metadaa file: {e}"))?;
         let mut meta_parsed = ParseFile::parse_meta_file(&meta_file)?;
         let new_tip_file_path = format!("{}/{:03}.tip", self.get_full_path(), meta_parsed.count);
-        let func_args = self.command.command_func.func_args.clone();
+        let func_args = self.command.func.args.clone();
         let critical: u8 = func_args[0].trim().parse().map_err(|_| {
             "Wrong datatype: critical(first argument) must be an unsigned integer".to_string()
         })?;
@@ -165,7 +170,7 @@ impl TipCli {
 
     fn show_tips_where(&self) -> Result<Vec<TipFile>, String> {
         let mut res: Vec<TipFile> = vec![];
-        let expr = Condition::parse_expression(self.command.command_func.func_args.clone());
+        let expr = Condition::parse_expression(self.command.func.args.clone());
         // println!("expr: {:?}", expr);
         let meta_file = fs::read_to_string(format!("{}/000.tip", self.get_full_path()))
             .map_err(|e| format!("Error opening metadata file: {e}"))?;
@@ -176,9 +181,9 @@ impl TipCli {
             let file_parsed = ParseFile::parse_tip_file(file_content.as_str(), i)?;
             if expr.operator == Condition::AND {
                 let lt_con =
-                    Condition::compare(*expr.operand_lt.get_val_condition()?, file_parsed.clone())?;
+                    Condition::compare(*expr.rhs.get_val_condition()?, file_parsed.clone())?;
                 let rt_con = Condition::compare(
-                    *expr.operand_rt.get_val_condition()?.clone(),
+                    *expr.rhs.get_val_condition()?.clone(),
                     file_parsed.clone(),
                 )?;
                 if lt_con && rt_con {
@@ -186,9 +191,9 @@ impl TipCli {
                 }
             } else if expr.operator == Condition::OR {
                 let lt_con =
-                    Condition::compare(*expr.operand_lt.get_val_condition()?, file_parsed.clone())?;
+                    Condition::compare(*expr.lhs.get_val_condition()?, file_parsed.clone())?;
                 let rt_con = Condition::compare(
-                    *expr.operand_rt.get_val_condition()?.clone(),
+                    *expr.rhs.get_val_condition()?.clone(),
                     file_parsed.clone(),
                 )?;
                 if lt_con || rt_con {
@@ -202,6 +207,11 @@ impl TipCli {
             }
         }
         Ok(res)
+    }
+
+    fn _update_tips_where(&self) {
+        // $ tip imgv update @set done:true @where id is 1
+        // update logic
     }
 }
 
@@ -376,12 +386,12 @@ mod test {
             vec!["100".to_string(), "Add file explorer".to_string()],
         );
         let function_want = Function {
-            func_args: vec![],
-            func_type: FunctionTypes::Tip,
+            args: vec![],
+            ftype: FunctionTypes::Tip,
         };
         let cmd_want = Command {
-            command_type: CommandTypes::Create,
-            command_func: function_want,
+            ctype: CommandTypes::Create,
+            func: function_want,
         };
         assert_ne!(cmd_got, Ok(cmd_want));
     }
