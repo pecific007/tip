@@ -43,10 +43,6 @@ impl Function {
                 if !args.is_empty() {
                     return Err("Wrong number of arguments provided: expected none.".to_string());
                 }
-                Ok(Self {
-                    args,
-                    ftype: fn_type,
-                })
             }
             FunctionTypes::Tip => {
                 // @tip expects at least 2 arguments: $1 = critical $2... = title
@@ -62,10 +58,6 @@ impl Function {
                 if !(1..=10).contains(&critical) {
                     return Err("Value of critical can only be between 1 and 10.".to_string());
                 }
-                Ok(Self {
-                    args,
-                    ftype: fn_type,
-                })
             }
             FunctionTypes::Where => {
                 // @where is going to take max 9 arguments and min 3 arguments.
@@ -75,16 +67,23 @@ impl Function {
                             .to_string(),
                     );
                 }
-                Ok(Self {
-                    args,
-                    ftype: fn_type,
-                })
             }
-            _ => Ok(Self {
-                args: vec!["NOT".to_string(), "IMPLIMENTED".to_string()],
-                ftype: FunctionTypes::All,
-            }),
-        }
+            FunctionTypes::Set => {
+                if args.len() < 5 {
+                    return Err(
+                        "Wrong number of arguments provided: expected at least 5".to_string()
+                    );
+                }
+                if args[1] != "@where" {
+                    return Err("No where condition provided.".to_string());
+                }
+            }
+        };
+
+        Ok(Self {
+            args,
+            ftype: fn_type,
+        })
     }
 }
 
@@ -143,8 +142,20 @@ impl TipMeta {
         fs::write(&path_tmp, &meta_data)
             .map_err(|e| format!("Error: couldn't open tip meta file: {e}"))?;
         fs::rename(&path_tmp, &path)
-            .map_err(|e| format!("Error: couldn't open tip meta file: {e}"))?;
+            .map_err(|e| format!("Error: couldn't rename temp tip meta file: {e}"))?;
         Ok(())
+    }
+}
+
+impl fmt::Display for TipFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(
+            format!(
+                "@title:{}\n@critical:{}\n@done:{}\n",
+                self.title, self.critical, self.done
+            )
+            .as_str(),
+        )
     }
 }
 
@@ -299,7 +310,7 @@ impl TipColTypes {
 impl fmt::Display for TipColTypes {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Id(i) => f.write_str(i.to_string().as_str()),
+            Self::Id(i) => std::fmt::Display::fmt(i, f), // to allow formatting with {:03}
             Self::Title(t) => f.write_str(t.to_string().as_str()),
             Self::Critical(c) => f.write_str(c.to_string().as_str()),
             Self::Done(d) => f.write_str(d.to_string().as_str()),
@@ -307,7 +318,6 @@ impl fmt::Display for TipColTypes {
     }
 }
 
-// Added default trait: Default::default() will still not work
 impl Default for Condition {
     fn default() -> Self {
         Self::new()

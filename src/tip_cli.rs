@@ -82,9 +82,15 @@ impl TipCli {
                     ok: Err(String::from("Not implimented")),
                 },
             },
-            CommandTypes::Update => Cursor {
-                list: None,
-                ok: Err(String::from("UPDATE: Not implimented")),
+            CommandTypes::Update => match self.command.func.ftype {
+                FunctionTypes::Set => Cursor {
+                    list: None,
+                    ok: self.update_tips_where(),
+                },
+                _ => Cursor {
+                    list: None,
+                    ok: Err(String::from("Not implimented")),
+                },
             },
 
             _ => Cursor {
@@ -171,7 +177,6 @@ impl TipCli {
     fn show_tips_where(&self) -> Result<Vec<TipFile>, String> {
         let mut res: Vec<TipFile> = vec![];
         let expr = Condition::parse_expression(self.command.func.args.clone());
-        // println!("expr: {:?}", expr);
         let meta_file = fs::read_to_string(format!("{}/000.tip", self.get_full_path()))
             .map_err(|e| format!("Error opening metadata file: {e}"))?;
         let meta_parsed = ParseFile::parse_meta_file(&meta_file)?;
@@ -209,9 +214,75 @@ impl TipCli {
         Ok(res)
     }
 
-    fn _update_tips_where(&self) {
+    fn update_tips_where(&self) -> Result<(), String> {
         // $ tip imgv update @set done:true @where id is 1
-        // update logic
+        // In future might also support @all
+        // Multiple values cannot be updated in a single file. But one value can be updated in multiple files.
+
+        let new_kv: Vec<String> = self.command.func.args[0]
+            .split(':')
+            .map(|v| v.to_string())
+            .collect();
+
+        // What the fuck is this 😭
+        let mut where_args = vec![
+            "project".to_string(),
+            self.project_name.clone(),
+            "show".to_string(),
+        ];
+        where_args.extend_from_slice(&self.command.func.args[1..]);
+        let where_setup = TipCli::init(&where_args)?;
+        let where_cursor = where_setup.perform();
+
+        where_cursor.ok?;
+
+        if let Some(list) = where_cursor.list {
+            for item in list {
+                let new_content = match new_kv[0].as_str() {
+                    // ID is immutable
+                    "title" => TipFile {
+                        id: item.id.clone(),
+                        title: TipColTypes::Title(new_kv[1].clone()),
+                        critical: item.critical,
+                        done: item.done,
+                    },
+                    "critical" => {
+                        let new_val = new_kv[1]
+                            .parse::<u8>()
+                            .map_err(|_| format!("Update: Wrong datatype for {}", new_kv[0]))?;
+                        TipFile {
+                            id: item.id.clone(),
+                            title: item.title,
+                            critical: TipColTypes::Critical(new_val),
+                            done: item.done,
+                        }
+                    }
+                    "done" => {
+                        let new_val = new_kv[1]
+                            .parse::<bool>()
+                            .map_err(|_| format!("Update: Wrong datatype for {}", new_kv[0]))?;
+                        TipFile {
+                            id: item.id.clone(),
+                            title: item.title,
+                            critical: item.critical,
+                            done: TipColTypes::Done(new_val),
+                        }
+                    }
+                    _ => return Err(format!("Update: Invalid column name: {}", new_kv[0])),
+                };
+                let og_tip_file_path = format!("{}/{:03}.tip", self.get_full_path(), item.id);
+                let new_tip_file_path = format!("{og_tip_file_path}.tmp");
+                let mut new_tip_file = fs::File::create(&new_tip_file_path)
+                    .map_err(|_| "Update: couldn't create tip file")?;
+                new_tip_file
+                    .write_all(format!("{}", new_content).as_bytes())
+                    .map_err(|e| format!("Update: Couldn't write to new tip file: {e}"))?;
+                fs::rename(&new_tip_file_path, &og_tip_file_path)
+                    .map_err(|e| format!("Update: couldn't rename temp tip file: {e}"))?;
+            }
+        }
+
+        Ok(())
     }
 }
 

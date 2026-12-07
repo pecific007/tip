@@ -115,8 +115,7 @@ Adding a new `tip` will create a file in the project file (`tip_dir/imgv`) with 
 
 ## Installation:
 
-These are the steps to install this project on your Linux Distro.
-### Requirements:
+These are the steps to install this project on your Linux Distro. \
 Make sure you have already installed:
 1. [Git](https://git-scm.com)
 2. [Rust programming language](https://rust-lang.org)

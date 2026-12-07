@@ -21,9 +21,6 @@ fn usage() {
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args[1..].to_vec().contains(&"help".to_string()) {
-        if args.len() > 3 {
-            eprintln!("Make sure to quote the arguments like title");
-        }
         usage();
         process::exit(0);
     }
