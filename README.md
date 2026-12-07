@@ -47,10 +47,10 @@ $ tip imgv show @where title is 'Add file explorer' and id is 1
 Not yet implemented: it's the general idea of how these functions will work:
 ```console
 
-$ tip imgv update @set id is 001 @done:true
-Tip: Marked @id: 001 @title: Add file explorer @critical 4 as done.
+$ tip imgv update @set done:true @where id is 1
+Tip: Updated @id: 001 @title: Add file explorer @critical 4 as done.
 
-$ tip imgv update @set title like 'file explorer' @critical:8
+$ tip imgv update @set critical:8 @where title is 'Add file explorer'
 @id: 001 @title: Add **file explorer** @critical 8 @done: true
 
 $ tip imgv show @where title like 'Add' and id like 001
@@ -81,14 +81,14 @@ Adding a new `tip` will create a file in the project file (`tip_dir/imgv`) with 
 - [ ] implement commands
   - [x] create
   - [ ] delete
-  - [ ] update
+  - [x] update
   - [x] show
 - [ ] implement functions
   - [x] all
   - [x] project
   - [x] tip
   - [x] where
-  - [ ] set
+  - [x] set
 - [x] separate into crates and modules
 - [x] decide on a good structure for providing command lines arguments
 
@@ -111,6 +111,11 @@ Adding a new `tip` will create a file in the project file (`tip_dir/imgv`) with 
 4) This will show all the tips where the condition is true
     ```console
     $ tip imgv show @where title is 'Hello world' and critical lt 4
+    ```
+
+4) This will update one value for the tips where the condition is true
+    ```console
+    $ tip imgv update @set critical:3 @where id is 1
     ```
 
 ## Installation:
