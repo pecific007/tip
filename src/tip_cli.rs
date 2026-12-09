@@ -14,8 +14,10 @@ pub struct TipCli {
 
 impl TipCli {
     pub fn init(cmd_args: &[String]) -> Result<Self, String> {
-        let home_dir = env::var("HOME")
-            .map_err(|err| format!("Error: could not find the home directory: {err}"))?;
+        let home_dir = match env::home_dir() {
+            Some(path) => format!("{}", path.display()),
+            None => return Err("Error: could not find the home directory".to_string()),
+        };
         let tip_dir = format!("{home_dir}/.tip");
         if !Path::new(tip_dir.as_str()).is_dir() {
             fs::create_dir(&tip_dir).map_err(|_| "Error: tip dir couldn't be created")?;
