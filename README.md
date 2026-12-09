@@ -43,18 +43,15 @@ Tip: No data found.
 
 $ tip imgv show @where title is 'Add file explorer' and id is 1
 @id:001 | @title:Add file explorer | @critical:4 | @done:false
-```
-Not yet implemented: it's the general idea of how these functions will work:
-```console
 
 $ tip imgv update @set done:true @where id is 1
 Tip: Updated @id: 001 @title: Add file explorer @critical 4 as done.
 
 $ tip imgv update @set critical:8 @where title is 'Add file explorer'
-@id: 001 @title: Add **file explorer** @critical 8 @done: true
+@id: 001 @title: Add file explorer @critical 8 @done: true
 
-$ tip imgv show @where title like 'Add' and id like 001
-@id: **001** @title: **Add** file explorer @critical: 4 @done: true
+$ tip imgv show @where title is 'Add file explorer' and id is 1
+@id: 001 | @title: Add file explorer | @critical: 8 | @done: true
 ```
 
 This will create a directory `$HOME/.tip/` (`tip_dir`) where `$HOME` is an environment variable (in UNIX /home/&lt;username&gt;). \
