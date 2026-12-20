@@ -3,24 +3,25 @@ use std::{env, process};
 use tip::TipCli;
 
 fn usage() {
-    eprintln!("Usage: tip <project> [command] (function)");
+    eprintln!("Usage: tip <project> <command> <function>");
     eprintln!("    -- project:");
     eprintln!("          <project>        The name of the project");
     eprintln!("    -- commands:");
-    eprintln!("           create          to create project|tip"); // sort of implemented
-    eprintln!("           update          to update project|tip"); // not implemented
+    eprintln!("           create          to create project|tip");
+    eprintln!("           update          to update project|tip");
     eprintln!("           delete          to delete project|tip"); // not implemented
-    eprintln!("           show            to show   project|tip"); // not implemented
+    eprintln!("           show            to show   project|tip");
     eprintln!("    -- functions:");
-    eprintln!("           @project        create new project"); // sort of implemented
-    eprintln!("           @tip            create new tip"); // sort of implemented
-    eprintln!("           @where          specify a condition"); // not implemented
+    eprintln!("           @tip            create new tip");
+    eprintln!("           @project        create new project");
+    eprintln!("           @where          specify a condition");
+    eprintln!("           @all            show all not-done tips");
     eprintln!("Not implemented: use `help command|function <name>` to learn more about them."); // not implemented
 }
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    if args[1..].to_vec().contains(&"help".to_string()) {
+    if args[1].contains(&"help".to_string()) {
         usage();
         process::exit(0);
     }
