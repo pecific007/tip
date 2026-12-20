@@ -24,7 +24,7 @@ impl TipCli {
         let _thing: Error;
         let home_dir = match env::home_dir() {
             Some(path) => format!("{}", path.display()),
-            None => return Err(DirNotFoundErr(String::from("Home"))),
+            _ => return Err(DirNotFoundErr(String::from("Home"))),
         };
         let tip_dir = format!("{home_dir}/.tip");
         if !Path::new(tip_dir.as_str()).is_dir() {
@@ -191,19 +191,19 @@ impl TipCli {
         Ok(res)
     }
 
-    fn show_tips_where(&self) -> Result<Vec<TipFile>, Error> {
+    fn _get_tips_where(path: String, args: Vec<String>) -> Result<Vec<TipFile>, Error> {
         let mut res: Vec<TipFile> = vec![];
-        let expr = Condition::parse_expression(self.command.func.args.clone());
-        let meta_file = fs::read_to_string(format!("{}/000.tip", self.get_full_path()))
+        let expr = Condition::parse_expression(args);
+        let meta_file = fs::read_to_string(format!("{}/000.tip", path))
             .map_err(|e| OpenFileErr(format!("metadata file: {e}")))?;
         let meta_parsed = ParseFile::parse_meta_file(&meta_file)?;
         for i in 1..meta_parsed.count {
-            let file_content = fs::read_to_string(format!("{}/{:03}.tip", self.get_full_path(), i))
+            let file_content = fs::read_to_string(format!("{}/{:03}.tip", path, i))
                 .map_err(|e| OpenFileErr(format!("tip file: {e}")))?;
             let file_parsed = ParseFile::parse_tip_file(file_content.as_str(), i)?;
             if expr.operator == Condition::AND {
                 let lt_con =
-                    Condition::compare(*expr.rhs.get_val_condition()?, file_parsed.clone())?;
+                    Condition::compare(*expr.lhs.get_val_condition()?, file_parsed.clone())?;
                 let rt_con = Condition::compare(
                     *expr.rhs.get_val_condition()?.clone(),
                     file_parsed.clone(),
@@ -231,6 +231,10 @@ impl TipCli {
         Ok(res)
     }
 
+    fn show_tips_where(&self) -> Result<Vec<TipFile>, Error> {
+        Self::_get_tips_where(self.get_full_path(), self.command.func.args.clone())
+    }
+
     fn update_tips_where(&self) -> Result<(), Error> {
         // $ tip imgv update @set done:true @where id is 1
         // In future might also support @all
@@ -241,62 +245,56 @@ impl TipCli {
             .map(|v| v.to_string())
             .collect();
 
-        // What the fuck is this 😭
-        let mut where_args = vec![
-            "project".to_string(),
-            self.project_name.clone(),
-            "show".to_string(),
-        ];
-        where_args.extend_from_slice(&self.command.func.args[1..]);
-        let where_setup = TipCli::init(&where_args)?;
-        let where_cursor = where_setup.perform();
+        let list = Self::_get_tips_where(
+            self.get_full_path(),
+            self.command.func.args[1..]
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+        )?;
 
-        where_cursor.ok?;
-
-        if let Some(list) = where_cursor.list {
-            for item in list {
-                let new_content = match new_kv[0].as_str() {
-                    // ID is immutable
-                    "title" => TipFile {
+        for item in list {
+            let new_content = match new_kv[0].as_str() {
+                // ID is immutable
+                "title" => TipFile {
+                    id: item.id.clone(),
+                    title: TipColTypes::Title(new_kv[1].clone()),
+                    critical: item.critical,
+                    done: item.done,
+                },
+                "critical" => {
+                    let new_val = new_kv[1]
+                        .parse::<u8>()
+                        .map_err(|_| ParsingErr::InvalidDatatype(new_kv[0].clone()))?;
+                    TipFile {
                         id: item.id.clone(),
-                        title: TipColTypes::Title(new_kv[1].clone()),
-                        critical: item.critical,
+                        title: item.title,
+                        critical: TipColTypes::Critical(new_val),
                         done: item.done,
-                    },
-                    "critical" => {
-                        let new_val = new_kv[1]
-                            .parse::<u8>()
-                            .map_err(|_| ParsingErr::InvalidDatatype(new_kv[0].clone()))?;
-                        TipFile {
-                            id: item.id.clone(),
-                            title: item.title,
-                            critical: TipColTypes::Critical(new_val),
-                            done: item.done,
-                        }
                     }
-                    "done" => {
-                        let new_val = new_kv[1]
-                            .parse::<bool>()
-                            .map_err(|_| ParsingErr::InvalidDatatype(new_kv[0].clone()))?;
-                        TipFile {
-                            id: item.id.clone(),
-                            title: item.title,
-                            critical: item.critical,
-                            done: TipColTypes::Done(new_val),
-                        }
+                }
+                "done" => {
+                    let new_val = new_kv[1]
+                        .parse::<bool>()
+                        .map_err(|_| ParsingErr::InvalidDatatype(new_kv[0].clone()))?;
+                    TipFile {
+                        id: item.id.clone(),
+                        title: item.title,
+                        critical: item.critical,
+                        done: TipColTypes::Done(new_val),
                     }
-                    _ => return Err(ParsingErr::InvalidColumn(new_kv[0].clone()))?,
-                };
-                let og_tip_file_path = format!("{}/{:03}.tip", self.get_full_path(), item.id);
-                let new_tip_file_path = format!("{og_tip_file_path}.tmp");
-                let mut new_tip_file = fs::File::create(&new_tip_file_path)
-                    .map_err(|_| CreateFileErr("tip file".to_string()))?;
-                new_tip_file
-                    .write_all(format!("{}", new_content).as_bytes())
-                    .map_err(|e| CreateFileErr(format!("new tip file: {e}")))?;
-                fs::rename(&new_tip_file_path, &og_tip_file_path)
-                    .map_err(|e| RenameFileErr(format!("temp tip file: {e}")))?;
-            }
+                }
+                _ => return Err(ParsingErr::InvalidColumn(new_kv[0].clone()))?,
+            };
+            let og_tip_file_path = format!("{}/{:03}.tip", self.get_full_path(), item.id);
+            let new_tip_file_path = format!("{og_tip_file_path}.tmp");
+            let mut new_tip_file = fs::File::create(&new_tip_file_path)
+                .map_err(|_| CreateFileErr("tip file".to_string()))?;
+            new_tip_file
+                .write_all(format!("{}", new_content).as_bytes())
+                .map_err(|e| CreateFileErr(format!("new tip file: {e}")))?;
+            fs::rename(&new_tip_file_path, &og_tip_file_path)
+                .map_err(|e| RenameFileErr(format!("temp tip file: {e}")))?;
         }
 
         Ok(())
