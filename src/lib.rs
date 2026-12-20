@@ -1,9 +1,13 @@
 use std::{collections::HashMap, fmt, fs};
 
+pub mod error;
 pub mod tip_cli;
 pub mod types;
+pub use error::*;
 pub use tip_cli::TipCli;
 pub use types::*;
+
+use crate::error::Error::{OpenFileErr, RenameFileErr};
 
 impl FunctionTypes {
     pub const fn to_str(&self) -> &'static str {
@@ -15,14 +19,14 @@ impl FunctionTypes {
             Self::Set => "@set",
         }
     }
-    pub fn new(function: &str) -> Result<Self, String> {
+    pub fn new(function: &str) -> Result<Self, Error> {
         match function {
             "@all" => Ok(Self::All),
             "@project" => Ok(Self::Project),
             "@tip" => Ok(Self::Tip),
             "@where" => Ok(Self::Where),
             "@set" => Ok(Self::Set),
-            other => Err(format!("Error: invalid function: {other}")),
+            other => Err(CommandErr::InvalidFunction(other.to_string()))?,
         }
     }
 }
@@ -35,47 +39,78 @@ impl fmt::Display for FunctionTypes {
 }
 
 impl Function {
-    pub fn new(func: &str, args: Vec<String>) -> Result<Self, String> {
+    pub fn new(func: &str, args: Vec<String>) -> Result<Self, Error> {
         let fn_type = FunctionTypes::new(func)?;
         match fn_type {
             FunctionTypes::All | FunctionTypes::Project => {
                 // @project and @all functions accept 0 arguments
                 if !args.is_empty() {
-                    return Err("Wrong number of arguments provided: expected none.".to_string());
+                    // return Err("Wrong number of arguments provided: expected none.".to_string());
+                    Err(FunctionErr::InvalidArgument {
+                        expected: "None".to_string(),
+                        provided: args.len().to_string(),
+                        reason: "unexpcted arguments:".to_string(),
+                    })?;
                 }
             }
             FunctionTypes::Tip => {
                 // @tip expects at least 2 arguments: $1 = critical $2... = title
                 if args.len() < 2 {
-                    return Err(
-                        "Wrong number of arguments provided: expected at least 2".to_string()
-                    );
+                    Err(FunctionErr::InvalidArgument {
+                        expected: 2.to_string(),
+                        provided: args.len().to_string(),
+                        reason: "unexpcted arguments:".to_string(),
+                    })?;
                 }
-                let critical: u8 = args[0].trim().parse().map_err(|_| {
-                    "Wrong datatype: critical(first argument) must be an unsigned integer"
-                        .to_string()
-                })?;
+                let critical: u8 =
+                    args[0]
+                        .trim()
+                        .parse()
+                        .map_err(|_| FunctionErr::InvalidArgument {
+                            expected: "u8".to_string(),
+                            provided: "unknown".to_string(),
+                            reason: "critical (first argument)".to_string(),
+                        })?;
                 if !(1..=10).contains(&critical) {
-                    return Err("Value of critical can only be between 1 and 10.".to_string());
+                    // return Err("Value of critical can only be between 1 and 10.".to_string());
+                    return Err(Error::ValueErr {
+                        expected: "Critical value between 1 and 10".to_string(),
+                        provided: critical.to_string(),
+                    });
                 }
             }
             FunctionTypes::Where => {
                 // @where is going to take max 9 arguments and min 3 arguments.
                 if args.len() < 3 || args.len() > 9 {
-                    return Err(
-                        "Wrong number of arguments provided: expected at least 3 and <= 9"
-                            .to_string(),
-                    );
+                    // return Err(
+                    //     "Wrong number of arguments provided: expected at least 3 and <= 9"
+                    //         .to_string(),
+                    // );
+                    Err(FunctionErr::InvalidArgument {
+                        expected: "3 < val <= 9".to_string(),
+                        provided: args.len().to_string(),
+                        reason: "unexpcted arguments:".to_string(),
+                    })?;
                 }
             }
             FunctionTypes::Set => {
                 if args.len() < 5 {
-                    return Err(
-                        "Wrong number of arguments provided: expected at least 5".to_string()
-                    );
+                    // return Err(
+                    //     "Wrong number of arguments provided: expected at least 5".to_string()
+                    // );
+                    Err(FunctionErr::InvalidArgument {
+                        expected: "3 < val <= 9".to_string(),
+                        provided: args.len().to_string(),
+                        reason: "unexpcted arguments:".to_string(),
+                    })?;
                 }
                 if args[1] != "@where" {
-                    return Err("No where condition provided.".to_string());
+                    // return Err("No where condition provided.".to_string());
+                    Err(FunctionErr::InvalidArgument {
+                        expected: "Condition".to_string(),
+                        provided: "None".to_string(),
+                        reason: "unexpcted arguments:".to_string(),
+                    })?;
                 }
             }
         };
@@ -96,13 +131,14 @@ impl CommandTypes {
             Self::Show => "show",
         }
     }
-    pub fn new(cmd: &str) -> Result<Self, String> {
+    pub fn new(cmd: &str) -> Result<Self, Error> {
         match cmd {
             "create" => Ok(Self::Create),
             "delete" => Ok(Self::Delete),
             "update" => Ok(Self::Update),
             "show" => Ok(Self::Show),
-            other => Err(format!("Error: invalid command: {other}")),
+            // other => Err(format!("Error: invalid command: {other}")),
+            other => Err(CommandErr::InvalidCommand(other.to_string()))?,
         }
     }
 }
@@ -120,7 +156,7 @@ impl Command {
         cmd_str: &str,
         cmd_func_name: &str,
         cmd_func_args: Vec<String>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, Error> {
         let function = Function::new(cmd_func_name, cmd_func_args)?;
         let cmd_type = CommandTypes::new(cmd_str)?;
         Ok(Self {
@@ -131,7 +167,7 @@ impl Command {
 }
 
 impl TipMeta {
-    pub fn update_meta_for_new_tip(&mut self, tip_cli: &TipCli) -> Result<(), String> {
+    pub fn update_meta_for_new_tip(&mut self, tip_cli: &TipCli) -> Result<(), Error> {
         let path = format!("{}/000.tip", tip_cli.get_full_path());
         let path_tmp = format!("{path}.tmp");
         self.count += 1;
@@ -139,10 +175,8 @@ impl TipMeta {
             "@project:{}\n@path:{}\n@count:{}\n",
             self.project, self.path, self.count,
         );
-        fs::write(&path_tmp, &meta_data)
-            .map_err(|e| format!("Error: couldn't open tip meta file: {e}"))?;
-        fs::rename(&path_tmp, &path)
-            .map_err(|e| format!("Error: couldn't rename temp tip meta file: {e}"))?;
+        fs::write(&path_tmp, &meta_data).map_err(|e| OpenFileErr(format!("meta file: {e}")))?;
+        fs::rename(&path_tmp, &path).map_err(|e| RenameFileErr(format!("temp meta file: {e}")))?;
         Ok(())
     }
 }
@@ -202,30 +236,37 @@ impl ParseFile {
         values
     }
 
-    fn parse_meta_file(content: &str) -> Result<TipMeta, String> {
+    fn parse_meta_file(content: &str) -> Result<TipMeta, Error> {
         let parsed = Self::parse_file(content);
         let project = match parsed.get("project") {
             Some(p) => p,
             _ => {
-                return Err("Couldn't get project from parsed metadata file.".to_string());
+                // return Err("Couldn't get project from parsed metadata file.".to_string());
+                return Err(ParsingErr::MissingField("@project".to_string()))?;
             }
         };
         let path = match parsed.get("path") {
             Some(p) => p,
             _ => {
-                return Err("Couldn't get path from parsed metadata file.".to_string());
+                // return Err("Couldn't get path from parsed metadata file.".to_string());
+                return Err(ParsingErr::MissingField("@path".to_string()))?;
             }
         };
         let count = match parsed.get("count") {
             Some(c) => c,
             _ => {
-                return Err("Couldn't get count from parsed metadata file.".to_string());
+                // return Err("Couldn't get count from parsed metadata file.".to_string());
+                return Err(ParsingErr::MissingField("@count".to_string()))?;
             }
         };
         let count: u32 = count
             .trim()
             .parse()
-            .map_err(|e| format!("Error: couldn't convert count to u32 {e}"))?;
+            // .map_err(|e| format!("Error: couldn't convert count to u32 {e}"))?;
+            .map_err(|_| ParsingErr::ExpectedDatatype {
+                expected: "u32".to_string(),
+                provided: "unknown".to_string(),
+            })?;
         Ok(TipMeta {
             project: project.to_string(),
             path: path.to_string(),
@@ -233,34 +274,45 @@ impl ParseFile {
         })
     }
 
-    fn parse_tip_file(content: &str, id: u32) -> Result<TipFile, String> {
+    fn parse_tip_file(content: &str, id: u32) -> Result<TipFile, Error> {
         let parsed = Self::parse_file(content);
         let title = match parsed.get("title") {
             Some(p) => p,
             _ => {
-                return Err("Couldn't get title from parsed tip file.".to_string());
+                // return Err("Couldn't get title from parsed tip file.".to_string());
+                return Err(ParsingErr::MissingField("@title".to_string()))?;
             }
         };
         let critical = match parsed.get("critical") {
             Some(p) => p,
             _ => {
-                return Err("Couldn't get critical from parsed tip file.".to_string());
+                // return Err("Couldn't get critical from parsed tip file.".to_string());
+                return Err(ParsingErr::MissingField("@critical".to_string()))?;
             }
         };
         let critical: u8 = critical
             .trim()
             .parse()
-            .map_err(|e| format!("Error: couldn't convert critical to u8 {e}"))?;
+            // .map_err(|e| format!("Error: couldn't convert critical to u8 {e}"))?;
+            .map_err(|_| ParsingErr::ExpectedDatatype {
+                expected: "u8".to_string(),
+                provided: "unknown".to_string(),
+            })?;
         let done = match parsed.get("done") {
             Some(c) => c,
             _ => {
-                return Err("Couldn't get done from parsed tip file.".to_string());
+                // return Err("Couldn't get done from parsed tip file.".to_string());
+                return Err(ParsingErr::MissingField("@done".to_string()))?;
             }
         };
         let done: bool = done
             .trim()
             .parse()
-            .map_err(|e| format!("Error: couldn't convert done to bool {e}"))?;
+            // .map_err(|e| format!("Error: couldn't convert done to bool {e}"))?;
+            .map_err(|_| ParsingErr::ExpectedDatatype {
+                expected: "bool".to_string(),
+                provided: "unknown".to_string(),
+            })?;
         Ok(TipFile {
             title: TipColTypes::Title(title.to_string()),
             critical: TipColTypes::Critical(critical),
@@ -271,37 +323,56 @@ impl ParseFile {
 }
 
 impl Value {
-    pub fn get_val_string(&self) -> Result<String, String> {
+    pub fn get_val_string(&self) -> Result<String, Error> {
         match self {
             Self::Str(s) => Ok(s.clone()),
-            Self::Con(c) => Err(format!("Expected Value::Str(), provided Value::{:?}", c)),
+            // Self::Con(c) => Err(format!("Expected Value::Str(), provided Value::{:?}", c)),
+            Self::Con(_) => Err(Error::ValueErr {
+                expected: "Value::Str()".to_string(),
+                provided: "Value::Con()".to_string(),
+            }),
         }
     }
-    pub fn get_val_condition(&self) -> Result<Box<Condition>, String> {
+    pub fn get_val_condition(&self) -> Result<Box<Condition>, Error> {
         match self {
             Self::Con(c) => Ok(c.clone()),
-            Self::Str(s) => Err(format!("Expected Value::Con(), provided Value::{:?}", s)),
+            Self::Str(_) => Err(Error::ValueErr {
+                expected: "Value::Con()".to_string(),
+                provided: "Value::Str()".to_string(),
+            }),
         }
     }
 }
 
 impl TipColTypes {
-    fn new(col: String, val: String) -> Result<Self, String> {
+    fn new(col: String, val: String) -> Result<Self, Error> {
         match col.as_str() {
             "id" => match val.parse::<u32>() {
                 Ok(v) => Ok(Self::Id(v)),
-                Err(_) => Err("Couldn't convert from String to u32".to_string()),
+                // Err(_) => Err("Couldn't convert from String to u32".to_string()),
+                Err(_) => Err(ParsingErr::ExpectedDatatype {
+                    expected: "u32".to_string(),
+                    provided: "unknown".to_string(),
+                })?,
             },
             "title" => Ok(Self::Title(val)),
             "critical" => match val.parse::<u8>() {
                 Ok(v) => Ok(Self::Critical(v)),
-                Err(_) => Err("Couldn't convert from String to u8".to_string()),
+                // Err(_) => Err("Couldn't convert from String to u8".to_string()),
+                Err(_) => Err(ParsingErr::ExpectedDatatype {
+                    expected: "u8".to_string(),
+                    provided: "unknown".to_string(),
+                })?,
             },
             "done" => match val.parse::<bool>() {
                 Ok(v) => Ok(Self::Done(v)),
-                Err(e) => Err(format!("Couldn't convert from String to bool: {e}, {val}")),
+                // Err(e) => Err(format!("Couldn't convert from String to bool: {e}, {val}")),
+                Err(_) => Err(ParsingErr::ExpectedDatatype {
+                    expected: "bool".to_string(),
+                    provided: "unknown".to_string(),
+                })?,
             },
-            other => Err(format!("Unknown column {other}")),
+            other => Err(ParsingErr::InvalidColumn(other.to_string()))?,
         }
     }
 }
@@ -344,7 +415,7 @@ impl Condition {
         }
     }
 
-    pub fn compare(expr: Condition, file_parsed: TipFile) -> Result<bool, String> {
+    pub fn compare(expr: Condition, file_parsed: TipFile) -> Result<bool, Error> {
         let op_rt_str = expr.rhs.get_val_string()?;
         match expr.lhs.get_val_string()?.as_str() {
             "id" => match expr.rhs.get_val_string() {
@@ -391,7 +462,7 @@ impl Condition {
                 }
                 Err(e) => Err(e),
             },
-            other => Err(format!("Unknown column {other}")),
+            other => Err(ParsingErr::InvalidColumn(other.to_string()))?,
         }
     }
 

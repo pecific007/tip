@@ -4,6 +4,13 @@ use std::{env, fs, io::prelude::*, path::Path};
 use crate::{
     Command, CommandTypes, Condition, Cursor, FunctionTypes, ParseFile, TipColTypes, TipFile,
 };
+use crate::{
+    CommandErr,
+    Error::{
+        self, CreateFileErr, DirCreateErr, DirNotFoundErr, OpenFileErr, RenameFileErr, WriteFileErr,
+    },
+    FunctionErr, ParsingErr,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TipCli {
@@ -13,14 +20,16 @@ pub struct TipCli {
 }
 
 impl TipCli {
-    pub fn init(cmd_args: &[String]) -> Result<Self, String> {
+    pub fn init(cmd_args: &[String]) -> Result<Self, Error> {
+        let _thing: Error;
         let home_dir = match env::home_dir() {
             Some(path) => format!("{}", path.display()),
-            None => return Err("Error: could not find the home directory".to_string()),
+            None => return Err(DirNotFoundErr(String::from("Home"))),
         };
         let tip_dir = format!("{home_dir}/.tip");
         if !Path::new(tip_dir.as_str()).is_dir() {
-            fs::create_dir(&tip_dir).map_err(|_| "Error: tip dir couldn't be created")?;
+            // fs::create_dir(&tip_dir).map_err(|_| "Error: tip dir couldn't be created")?;
+            fs::create_dir(&tip_dir).map_err(|_| DirCreateErr("tip".to_string()))?;
         }
         let project_name = cmd_args[1].clone();
         // if !Path::new(format!("{tip_dir}/{project_name}").as_str()).is_dir() {
@@ -51,10 +60,9 @@ impl TipCli {
                 },
                 other => Cursor {
                     list: None,
-                    ok: Err(format!(
-                        "Error: invalid function for this command: {}",
-                        other.to_str()
-                    )),
+                    ok: Err(Error::CmdErr(CommandErr::InvalidFunction(
+                        other.to_string(),
+                    ))),
                 },
             },
             CommandTypes::Show => match self.command.func.ftype {
@@ -65,10 +73,9 @@ impl TipCli {
                     },
                     Err(e) => Cursor {
                         list: None,
-                        ok: Err(format!("Couldn't show tips: {e}")),
+                        ok: Err(Error::FuncErr(FunctionErr::PerformingError(format!("{e}")))),
                     },
                 },
-                // TODO: ADD BETTER ERROR HANDLING!!
                 FunctionTypes::Where => match self.show_tips_where() {
                     Ok(r) => Cursor {
                         list: Some(r),
@@ -76,12 +83,14 @@ impl TipCli {
                     },
                     Err(e) => Cursor {
                         list: None,
-                        ok: Err(format!("Couldn't show tips: {e}")),
+                        ok: Err(Error::FuncErr(FunctionErr::PerformingError(format!("{e}")))),
                     },
                 },
-                _ => Cursor {
+                other => Cursor {
                     list: None,
-                    ok: Err(String::from("Not implimented")),
+                    ok: Err(Error::CmdErr(CommandErr::InvalidFunction(
+                        other.to_string(),
+                    ))),
                 },
             },
             CommandTypes::Update => match self.command.func.ftype {
@@ -91,13 +100,13 @@ impl TipCli {
                 },
                 _ => Cursor {
                     list: None,
-                    ok: Err(String::from("Not implimented")),
+                    ok: Err(Error::FuncErr(FunctionErr::NotImplemented)),
                 },
             },
 
             _ => Cursor {
                 list: None,
-                ok: Err(String::from("Not implemented")),
+                ok: Err(Error::CmdErr(CommandErr::NotImplemented)),
             },
         }
     }
@@ -106,33 +115,39 @@ impl TipCli {
         format!("{}/{}", self.tip_dir, self.project_name)
     }
 
-    fn create_new_project(&self) -> Result<(), String> {
+    fn create_new_project(&self) -> Result<(), Error> {
         let new_project_dir_name = self.get_full_path();
         _ = fs::create_dir(&new_project_dir_name);
-        let currdir = env::current_dir()
-            .map_err(|e| format!("Error: couldn't get the current directory: {e}"))?;
+        let currdir =
+            env::current_dir().map_err(|e| DirNotFoundErr(format!("current dir: {e}")))?;
         let meta_data = format!(
             "@project:{}\n@path:{}\n@count:1\n",
             self.project_name,
             currdir.display()
         );
         let mut meta_file = fs::File::create(format!("{}/000.tip", new_project_dir_name))
-            .map_err(|e| format!("Error: couldn't create metadata file: {e}"))?;
+            .map_err(|e| CreateFileErr(format!("metadata file: {e}")))?;
         meta_file
             .write_all(meta_data.clone().as_bytes())
-            .map_err(|e| format!("Error: couldn't write to metadata file: {e}"))?;
+            .map_err(|e| WriteFileErr(format!("metadata file: {e}")))?;
         Ok(())
     }
 
-    fn create_new_tip(&self) -> Result<(), String> {
+    fn create_new_tip(&self) -> Result<(), Error> {
         let meta_file = fs::read_to_string(format!("{}/000.tip", self.get_full_path()))
-            .map_err(|e| format!("Error opening metadaa file: {e}"))?;
+            .map_err(|e| OpenFileErr(format!("metadaa file: {e}")))?;
         let mut meta_parsed = ParseFile::parse_meta_file(&meta_file)?;
         let new_tip_file_path = format!("{}/{:03}.tip", self.get_full_path(), meta_parsed.count);
         let func_args = self.command.func.args.clone();
-        let critical: u8 = func_args[0].trim().parse().map_err(|_| {
-            "Wrong datatype: critical(first argument) must be an unsigned integer".to_string()
-        })?;
+        let critical: u8 =
+            func_args[0]
+                .trim()
+                .parse()
+                .map_err(|_| FunctionErr::InvalidArgument {
+                    expected: "u8".to_string(),
+                    provided: "unknown".to_string(),
+                    reason: "critical (first argument) must be u8".to_string(),
+                })?;
         // if !Path::new(meta_parsed.path.trim()).is_dir() {
         //     return Err(String::from("Error: Project doesn't exists on the path."));
         // }
@@ -145,8 +160,8 @@ impl TipCli {
             title.push(' ');
         });
         meta_parsed.update_meta_for_new_tip(self)?;
-        let mut new_tip_file =
-            fs::File::create(new_tip_file_path).map_err(|_| "Error: couldn't create tip file")?;
+        let mut new_tip_file = fs::File::create(new_tip_file_path)
+            .map_err(|_| CreateFileErr("tip file".to_string()))?;
         let new_file_content = format!(
             "@title:{}\n@critical:{}\n@done:{}\n",
             title.trim(),
@@ -155,19 +170,19 @@ impl TipCli {
         );
         new_tip_file
             .write_all(new_file_content.as_bytes())
-            .map_err(|e| format!("Couldn't write to new tip file: {e}"))?;
+            .map_err(|e| WriteFileErr(format!("tip file: {e}")))?;
         Ok(())
     }
 
-    fn show_all_tips(&self) -> Result<Vec<TipFile>, String> {
+    fn show_all_tips(&self) -> Result<Vec<TipFile>, Error> {
         // For now it will show all tips that have `@done:false`
         let mut res: Vec<TipFile> = vec![];
         let meta_file = fs::read_to_string(format!("{}/000.tip", self.get_full_path()))
-            .map_err(|e| format!("Error opening metadata file: {e}"))?;
+            .map_err(|e| OpenFileErr(format!("metadata file: {e}")))?;
         let meta_parsed = ParseFile::parse_meta_file(&meta_file)?;
         for i in 1..meta_parsed.count {
             let file_content = fs::read_to_string(format!("{}/{:03}.tip", self.get_full_path(), i))
-                .map_err(|e| format!("Error opening tip file: {e}"))?;
+                .map_err(|e| OpenFileErr(format!("tip file: {e}")))?;
             let file_parsed = ParseFile::parse_tip_file(file_content.as_str(), i)?;
             if file_parsed.done == TipColTypes::Done(false) {
                 res.push(file_parsed);
@@ -176,15 +191,15 @@ impl TipCli {
         Ok(res)
     }
 
-    fn show_tips_where(&self) -> Result<Vec<TipFile>, String> {
+    fn show_tips_where(&self) -> Result<Vec<TipFile>, Error> {
         let mut res: Vec<TipFile> = vec![];
         let expr = Condition::parse_expression(self.command.func.args.clone());
         let meta_file = fs::read_to_string(format!("{}/000.tip", self.get_full_path()))
-            .map_err(|e| format!("Error opening metadata file: {e}"))?;
+            .map_err(|e| OpenFileErr(format!("metadata file: {e}")))?;
         let meta_parsed = ParseFile::parse_meta_file(&meta_file)?;
         for i in 1..meta_parsed.count {
             let file_content = fs::read_to_string(format!("{}/{:03}.tip", self.get_full_path(), i))
-                .map_err(|e| format!("Error opening tip file: {e}"))?;
+                .map_err(|e| OpenFileErr(format!("tip file: {e}")))?;
             let file_parsed = ParseFile::parse_tip_file(file_content.as_str(), i)?;
             if expr.operator == Condition::AND {
                 let lt_con =
@@ -216,7 +231,7 @@ impl TipCli {
         Ok(res)
     }
 
-    fn update_tips_where(&self) -> Result<(), String> {
+    fn update_tips_where(&self) -> Result<(), Error> {
         // $ tip imgv update @set done:true @where id is 1
         // In future might also support @all
         // Multiple values cannot be updated in a single file. But one value can be updated in multiple files.
@@ -251,7 +266,7 @@ impl TipCli {
                     "critical" => {
                         let new_val = new_kv[1]
                             .parse::<u8>()
-                            .map_err(|_| format!("Update: Wrong datatype for {}", new_kv[0]))?;
+                            .map_err(|_| ParsingErr::InvalidDatatype(new_kv[0].clone()))?;
                         TipFile {
                             id: item.id.clone(),
                             title: item.title,
@@ -262,7 +277,7 @@ impl TipCli {
                     "done" => {
                         let new_val = new_kv[1]
                             .parse::<bool>()
-                            .map_err(|_| format!("Update: Wrong datatype for {}", new_kv[0]))?;
+                            .map_err(|_| ParsingErr::InvalidDatatype(new_kv[0].clone()))?;
                         TipFile {
                             id: item.id.clone(),
                             title: item.title,
@@ -270,17 +285,17 @@ impl TipCli {
                             done: TipColTypes::Done(new_val),
                         }
                     }
-                    _ => return Err(format!("Update: Invalid column name: {}", new_kv[0])),
+                    _ => return Err(ParsingErr::InvalidColumn(new_kv[0].clone()))?,
                 };
                 let og_tip_file_path = format!("{}/{:03}.tip", self.get_full_path(), item.id);
                 let new_tip_file_path = format!("{og_tip_file_path}.tmp");
                 let mut new_tip_file = fs::File::create(&new_tip_file_path)
-                    .map_err(|_| "Update: couldn't create tip file")?;
+                    .map_err(|_| CreateFileErr("tip file".to_string()))?;
                 new_tip_file
                     .write_all(format!("{}", new_content).as_bytes())
-                    .map_err(|e| format!("Update: Couldn't write to new tip file: {e}"))?;
+                    .map_err(|e| CreateFileErr(format!("new tip file: {e}")))?;
                 fs::rename(&new_tip_file_path, &og_tip_file_path)
-                    .map_err(|e| format!("Update: couldn't rename temp tip file: {e}"))?;
+                    .map_err(|e| RenameFileErr(format!("temp tip file: {e}")))?;
             }
         }
 
@@ -540,7 +555,7 @@ mod test {
         cmd: &str,
         func: &str,
         args: Vec<String>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Error> {
         let cmd = Command::new(cmd, func, args).expect("Error: creating new command");
         let tip_cli = TipCli {
             tip_dir: dir_set.to_string(),
