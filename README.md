@@ -26,14 +26,10 @@ Not implemented: use `help command|function <name>` to learn more about them.
 ```
 ```console
 $ tip imgv create @project
-Created: new Project: imgv
-@path: /home/pecific007/Projects/c-lang/imgv
+Created new project
 
 $ tip imgv create @tip 4 Add file explorer
-Created: new Tip: Add file explorer
-@id: 001
-@critical: 4
-@done: false
+Created new tip
 
 $ tip imgv show @all
 @id:001 | @title:Add file explorer | @critical:4 | @done:false
@@ -42,15 +38,17 @@ $ tip imgv show @where done is true
 Tip: No data found.
 
 $ tip imgv show @where title is 'Add file explorer' and id is 1
+Results:
 @id:001 | @title:Add file explorer | @critical:4 | @done:false
 
 $ tip imgv update @set done:true @where id is 1
-Tip: Updated @id: 001 @title: Add file explorer @critical 4 as done.
+Updated tip file(s)
 
 $ tip imgv update @set critical:8 @where title is 'Add file explorer'
-@id: 001 @title: Add file explorer @critical 8 @done: true
+Updated tip file(s)
 
 $ tip imgv show @where title is 'Add file explorer' and id is 1
+Results:
 @id: 001 | @title: Add file explorer | @critical: 8 | @done: true
 ```
 
@@ -127,13 +125,13 @@ These steps are for installation on bash/zsh.
 - Clone the [repository](https://github.com/pecific007/tip.git)
 - Build the project and make sure it works as expected using cargo:
     ```bash
-    ~/Github/tip/$ cargo build
+    ~/tip/$ cargo build
     ```
 - When done run the following command to install:
     ```bash
-    ~/Github/tip/$ cargo install --path . --locked
+    ~/tip/$ cargo install --path . --locked
     ```
-- Once it installs, make sure your `$PATH` variable has `~/.cargo/bin`. If not, add this to your `.bashrc` or `.zshrc`:
+- Once it installs, make sure your `$PATH` variable has `$HOME/.cargo/bin`. If not, add this to your `.bashrc` or `.zshrc`:
     ```bash
     export PATH="$HOME/.cargo/bin:$PATH"
     ```
