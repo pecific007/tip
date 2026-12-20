@@ -1,9 +1,11 @@
 use std::{collections::HashMap, fmt, fs};
 
 pub mod error;
+pub mod result;
 pub mod tip_cli;
 pub mod types;
 pub use error::*;
+pub use result::*;
 pub use tip_cli::TipCli;
 pub use types::*;
 

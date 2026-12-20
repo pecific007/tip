@@ -2,14 +2,11 @@ use std::{env, fs, io::prelude::*, path::Path};
 
 #[allow(unused_imports)]
 use crate::{
-    Command, CommandTypes, Condition, Cursor, FunctionTypes, ParseFile, TipColTypes, TipFile,
-};
-use crate::{
-    CommandErr,
+    Command, CommandErr, CommandTypes, Condition, Cursor, CursorRes,
     Error::{
         self, CreateFileErr, DirCreateErr, DirNotFoundErr, OpenFileErr, RenameFileErr, WriteFileErr,
     },
-    FunctionErr, ParsingErr,
+    FunctionErr, FunctionTypes, ParseFile, ParsingErr, TipColTypes, TipFile,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -47,67 +44,57 @@ impl TipCli {
         })
     }
 
-    pub fn perform(&self) -> Cursor {
+    pub fn perform(&self) -> Result<Cursor, Error> {
         match self.command.ctype {
             CommandTypes::Create => match self.command.func.ftype {
-                FunctionTypes::Project => Cursor {
-                    list: None,
-                    ok: self.create_new_project(),
-                },
-                FunctionTypes::Tip => Cursor {
-                    list: None,
-                    ok: self.create_new_tip(),
-                },
-                other => Cursor {
-                    list: None,
-                    ok: Err(Error::CmdErr(CommandErr::InvalidFunction(
-                        other.to_string(),
-                    ))),
-                },
+                FunctionTypes::Project => {
+                    self.create_new_project()?;
+                    Ok(Cursor {
+                        list: None,
+                        action: CursorRes::CreateProject,
+                    })
+                }
+                FunctionTypes::Tip => {
+                    self.create_new_tip()?;
+                    Ok(Cursor {
+                        list: None,
+                        action: CursorRes::CreateTip,
+                    })
+                }
+                other => Err(Error::CmdErr(CommandErr::InvalidFunction(
+                    other.to_string(),
+                ))),
             },
             CommandTypes::Show => match self.command.func.ftype {
                 FunctionTypes::All => match self.show_all_tips() {
-                    Ok(r) => Cursor {
+                    Ok(r) => Ok(Cursor {
                         list: Some(r),
-                        ok: Ok(()),
-                    },
-                    Err(e) => Cursor {
-                        list: None,
-                        ok: Err(Error::FuncErr(FunctionErr::PerformingError(format!("{e}")))),
-                    },
+                        action: CursorRes::ShowAll,
+                    }),
+                    Err(e) => Err(Error::FuncErr(FunctionErr::PerformingError(format!("{e}")))),
                 },
                 FunctionTypes::Where => match self.show_tips_where() {
-                    Ok(r) => Cursor {
+                    Ok(r) => Ok(Cursor {
                         list: Some(r),
-                        ok: Ok(()),
-                    },
-                    Err(e) => Cursor {
-                        list: None,
-                        ok: Err(Error::FuncErr(FunctionErr::PerformingError(format!("{e}")))),
-                    },
+                        action: CursorRes::ShowWhere,
+                    }),
+                    Err(e) => Err(Error::FuncErr(FunctionErr::PerformingError(format!("{e}")))),
                 },
-                other => Cursor {
-                    list: None,
-                    ok: Err(Error::CmdErr(CommandErr::InvalidFunction(
-                        other.to_string(),
-                    ))),
-                },
+                other => Err(Error::CmdErr(CommandErr::InvalidFunction(
+                    other.to_string(),
+                ))),
             },
             CommandTypes::Update => match self.command.func.ftype {
-                FunctionTypes::Set => Cursor {
-                    list: None,
-                    ok: self.update_tips_where(),
-                },
-                _ => Cursor {
-                    list: None,
-                    ok: Err(Error::FuncErr(FunctionErr::NotImplemented)),
-                },
+                FunctionTypes::Set => {
+                    self.update_tips_where()?;
+                    Ok(Cursor {
+                        list: None,
+                        action: CursorRes::UpdateWhere,
+                    })
+                }
+                _ => Err(Error::FuncErr(FunctionErr::NotImplemented)),
             },
-
-            _ => Cursor {
-                list: None,
-                ok: Err(Error::CmdErr(CommandErr::NotImplemented)),
-            },
+            _ => Err(Error::CmdErr(CommandErr::NotImplemented)),
         }
     }
 
@@ -342,10 +329,10 @@ mod test {
         tip_cli.tip_dir = "./temp".to_string();
         let cursor_want = Cursor {
             list: None,
-            ok: Ok(()),
+            action: CursorRes::CreateProject,
         };
         let cursor_got = tip_cli.perform();
-        assert_eq!(cursor_got, cursor_want);
+        assert_eq!(cursor_got, Ok(cursor_want));
         fs::remove_dir_all(tip_cli.tip_dir)
             .map_err(|e| format!("couldn't remove directory: {e}"))
             .unwrap();
@@ -366,7 +353,7 @@ mod test {
             project_name: project_name.to_string(),
             command: cmd_setup,
         };
-        tip_cli_setup.perform();
+        tip_cli_setup.perform().expect("perform failed");
     }
     #[test]
     fn perform_function_tip_works() {
@@ -386,10 +373,10 @@ mod test {
         };
         let cursor_want = Cursor {
             list: None,
-            ok: Ok(()),
+            action: CursorRes::CreateTip,
         };
         let cursor_got = tip_cli.perform();
-        assert_eq!(cursor_got, cursor_want);
+        assert_eq!(cursor_got, Ok(cursor_want));
         fs::remove_dir_all(setup_dir_name).expect("couldn't remove directory");
     }
     #[test]
@@ -411,9 +398,9 @@ mod test {
         let cursor_got = tip_cli.perform();
         let cursor_want = Cursor {
             list: None,
-            ok: Ok(()),
+            action: CursorRes::CreateTip,
         };
-        assert_eq!(cursor_got, cursor_want);
+        assert_eq!(cursor_got, Ok(cursor_want));
         fs::remove_dir_all(setup_dir_name).expect("couldn't remove directory");
     }
     #[test]
@@ -435,9 +422,9 @@ mod test {
         let cursor_got = tip_cli.perform();
         let cursor_want = Cursor {
             list: None,
-            ok: Ok(()),
+            action: CursorRes::CreateTip,
         };
-        assert_eq!(cursor_got, cursor_want);
+        assert_eq!(cursor_got, Ok(cursor_want));
         fs::remove_dir_all(setup_dir_name).expect("couldn't remove directory");
     }
     #[test]
@@ -459,9 +446,9 @@ mod test {
         let cursor_got = tip_cli.perform();
         let cursor_want = Cursor {
             list: None,
-            ok: Ok(()),
+            action: CursorRes::CreateTip,
         };
-        assert_eq!(cursor_got, cursor_want);
+        assert_eq!(cursor_got, Ok(cursor_want));
         fs::remove_dir_all(setup_dir_name).expect("couldn't remove directory");
     }
     #[test]
@@ -509,9 +496,9 @@ mod test {
                 critical: TipColTypes::Critical(10),
                 done: TipColTypes::Done(false),
             }]),
-            ok: Ok(()),
+            action: CursorRes::ShowAll,
         };
-        assert_eq!(cursor_got, cursor_want);
+        assert_eq!(cursor_got, Ok(cursor_want));
         fs::remove_dir_all(setup_dir_name).expect("couldn't remove directory");
     }
     #[test]
@@ -542,9 +529,9 @@ mod test {
                 critical: TipColTypes::Critical(10),
                 done: TipColTypes::Done(true),
             }]),
-            ok: Ok(()),
+            action: CursorRes::ShowAll,
         };
-        assert_ne!(cursor_got, cursor_want);
+        assert_ne!(cursor_got, Ok(cursor_want));
         fs::remove_dir_all(setup_dir_name).expect("couldn't remove directory");
     }
     fn setup_create_new_tips(
@@ -560,8 +547,7 @@ mod test {
             project_name: dir_prj.to_string(),
             command: cmd,
         };
-        let _cursor_setup = tip_cli.perform();
-        match _cursor_setup.ok {
+        match tip_cli.perform() {
             Ok(_) => Ok(()),
             Err(e) => Err(e),
         }
@@ -607,9 +593,9 @@ mod test {
                 critical: TipColTypes::Critical(4),
                 done: TipColTypes::Done(false),
             }]),
-            ok: Ok(()),
+            action: CursorRes::ShowWhere,
         };
-        assert_eq!(cursor_got, cursor_want);
+        assert_eq!(cursor_got, Ok(cursor_want));
         fs::remove_dir_all(setup_dir_name).expect("couldn't remove directory");
     }
     #[test]
@@ -653,9 +639,9 @@ mod test {
                 critical: TipColTypes::Critical(10),
                 done: TipColTypes::Done(true),
             }]),
-            ok: Ok(()),
+            action: CursorRes::ShowWhere,
         };
-        assert_ne!(cursor_got, cursor_want);
+        assert_ne!(cursor_got, Ok(cursor_want));
         fs::remove_dir_all(setup_dir_name).expect("couldn't remove directory");
     }
     // Will add test for update_tips_where

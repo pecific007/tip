@@ -20,6 +20,7 @@ fn usage() {
 }
 
 fn main() {
+    let debug = false;
     let args: Vec<String> = env::args().collect();
     if args[1].contains(&"help".to_string()) {
         usage();
@@ -30,22 +31,25 @@ fn main() {
         usage();
         process::exit(1);
     }
-    println!("Args:");
-    println!("    project: {}", args[1]);
-    println!("    command: {}", args[2]);
-    println!("    function: name {}", args[3]);
-    println!("              args {:?}", args[4..].to_vec());
+    if debug {
+        println!("Args:");
+        println!("    project: {}", args[1]);
+        println!("    command: {}", args[2]);
+        println!("    function: name {}", args[3]);
+        println!("              args {:?}", args[4..].to_vec());
+    }
     let tip_cli = TipCli::init(&args).unwrap_or_else(|e| {
         eprintln!("Error: TipCli::init failed: {e}");
         process::exit(1);
     });
-    println!("{:?}\n", tip_cli);
-    let cursor = tip_cli.perform();
-    cursor.ok.as_ref().unwrap_or_else(|e| {
+    if debug {
+        println!("{:?}\n", tip_cli);
+    }
+    let cursor = tip_cli.perform().unwrap_or_else(|e| {
         eprintln!("Error: TipCli::perform failed: {e}");
         usage();
         process::exit(1);
     });
-    println!("\n//---- Cursor ----//\n");
+    cursor.action.print();
     cursor.print_cursor_list();
 }

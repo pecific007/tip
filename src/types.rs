@@ -1,4 +1,4 @@
-use crate::Error;
+use crate::CursorRes;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FunctionTypes {
@@ -86,5 +86,5 @@ impl Condition {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cursor {
     pub list: Option<Vec<TipFile>>,
-    pub ok: Result<(), Error>,
+    pub action: CursorRes,
 }
