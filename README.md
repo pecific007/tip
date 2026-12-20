@@ -32,10 +32,11 @@ $ tip imgv create @tip 4 Add file explorer
 Created new tip
 
 $ tip imgv show @all
+Results:
 @id:001 | @title:Add file explorer | @critical:4 | @done:false
 
 $ tip imgv show @where done is true
-Tip: No data found.
+No data found.
 
 $ tip imgv show @where title is 'Add file explorer' and id is 1
 Results:

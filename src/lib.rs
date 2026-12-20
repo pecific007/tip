@@ -533,11 +533,15 @@ impl Cursor {
     // I should probably sort the list first.
     pub fn print_cursor_list(&self) {
         if let Some(l) = &self.list {
-            for t in l {
-                println!(
-                    "@id:{} | @title:{} | @critical:{} | @done:{}",
-                    t.id, t.title, t.critical, t.done
-                );
+            if l.len() > 0 {
+                for t in l {
+                    println!(
+                        "@id:{} | @title:{} | @critical:{} | @done:{}",
+                        t.id, t.title, t.critical, t.done
+                    );
+                }
+            } else {
+                println!("No data found!");
             }
         }
     }
