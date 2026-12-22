@@ -22,14 +22,13 @@ fn usage() {
 fn main() {
     let debug = false;
     let args: Vec<String> = env::args().collect();
-    if args[1].contains(&"help".to_string()) {
-        usage();
-        process::exit(0);
-    }
-    if args.len() < 4 {
+    if args.len() == 1 || args.len() < 4 {
         eprintln!("Error: Not enough arguments provided");
         usage();
         process::exit(1);
+    } else if args[1].contains(&"help".to_string()) {
+        usage();
+        process::exit(0);
     }
     if debug {
         println!("Args:");
