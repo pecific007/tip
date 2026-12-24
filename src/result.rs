@@ -1,12 +1,4 @@
-#[derive(Debug, Clone, PartialEq)]
-pub enum CursorRes {
-    CreateTip,
-    CreateProject,
-    ShowAll,
-    ShowWhere,
-    UpdateWhere,
-    DeleteWhere,
-}
+use crate::CursorRes;
 
 impl CursorRes {
     pub fn print(&self) {

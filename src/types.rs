@@ -1,4 +1,63 @@
-use crate::CursorRes;
+#[derive(Debug, Clone, PartialEq)]
+pub enum CursorRes {
+    CreateTip,
+    CreateProject,
+    ShowAll,
+    ShowWhere,
+    UpdateWhere,
+    DeleteWhere,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum CommandErr {
+    NotImplemented,
+    InvalidSignature { expected: String, provided: String },
+    InvalidCommand(String),
+    InvalidFunction(String),
+    InvalidFunctionFT(FunctionTypes),
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum FunctionErr {
+    NotImplemented,
+    InvalidSignature {
+        expected: String,
+        provided: String,
+    },
+    InvalidArgument {
+        expected: String,
+        provided: String,
+        reason: String,
+    },
+    PerformingError(String),
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum ParsingErr {
+    InvalidDatatype(String),
+    InvalidColumn(String),
+    MissingField(String),
+    ExpectedDatatype { expected: String, provided: String },
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum Error {
+    GeneralErr(String),
+
+    CmdErr(CommandErr),
+    FuncErr(FunctionErr),
+
+    DirNotFoundErr(String),
+    DirCreateErr(String),
+
+    OpenFileErr(String),
+    CreateFileErr(String),
+    WriteFileErr(String),
+    RenameFileErr(String),
+
+    ParseErr(ParsingErr),
+    ValueErr { expected: String, provided: String },
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FunctionTypes {
@@ -15,6 +74,13 @@ pub enum CommandTypes {
     Delete,
     Update,
     Show,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TipCli {
+    pub tip_dir: String,
+    pub project_name: String,
+    pub command: Command,
 }
 
 pub struct ParseFile;

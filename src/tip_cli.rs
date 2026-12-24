@@ -6,15 +6,8 @@ use crate::{
     Error::{
         self, CreateFileErr, DirCreateErr, DirNotFoundErr, OpenFileErr, RenameFileErr, WriteFileErr,
     },
-    FunctionErr, FunctionTypes, ParseFile, ParsingErr, TipColTypes, TipFile,
+    FunctionErr, FunctionTypes, ParseFile, ParsingErr, TipCli, TipColTypes, TipFile,
 };
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct TipCli {
-    pub tip_dir: String,
-    pub project_name: String,
-    pub command: Command,
-}
 
 impl TipCli {
     pub fn init(cmd_args: &[String]) -> Result<Self, Error> {
@@ -25,7 +18,6 @@ impl TipCli {
         };
         let tip_dir = format!("{home_dir}/.tip");
         if !Path::new(tip_dir.as_str()).is_dir() {
-            // fs::create_dir(&tip_dir).map_err(|_| "Error: tip dir couldn't be created")?;
             fs::create_dir(&tip_dir).map_err(|_| DirCreateErr("tip".to_string()))?;
         }
         let project_name = cmd_args[1].clone();
