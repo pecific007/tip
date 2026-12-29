@@ -297,7 +297,10 @@ mod test {
         ];
         let tip_cli = TipCli::init(&args).expect("init failed");
         let command = Command::new("create", "@project", vec![]).expect("command new failed");
-        let home_dir = env::var("HOME").expect("Error: could not find the home directory");
+        let home_dir = match env::home_dir() {
+            Some(path) => format!("{}", path.display()),
+            _ => panic!("Home Directory not found!"),
+        };
         let tip_dir = format!("{home_dir}/.tip");
         let project_name = args[1].clone();
         let tip_want = TipCli {

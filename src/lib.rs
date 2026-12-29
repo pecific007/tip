@@ -335,7 +335,15 @@ impl TipColTypes {
             },
             "title" => Ok(Self::Title(val)),
             "critical" => match val.parse::<u8>() {
-                Ok(v) => Ok(Self::Critical(v)),
+                Ok(v) => {
+                    if !(1..=10).contains(&v) {
+                        return Err(Error::ValueErr {
+                            expected: "Critical value between 1 and 10".to_string(),
+                            provided: v.to_string(),
+                        });
+                    }
+                    Ok(Self::Critical(v))
+                }
                 Err(_) => Err(ParsingErr::ExpectedDatatype {
                     expected: "u8".to_string(),
                     provided: "unknown".to_string(),

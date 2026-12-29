@@ -2,7 +2,8 @@
 ![License](https://img.shields.io/badge/license-BSD_2_Clause-blue.svg) \
 TIP: TODOs-Issues-Progress \
 It is a todo/issue tracker inspired by [tatr](https://github.com/tsoding/tatr). \
-It is primarily made for and tested on Linux ([Arch](https://archlinux.org/) btw).
+It is primarily made for and tested on Linux ([Arch](https://archlinux.org/) btw). It passes the tests on macOS (in CI) and Windows
+(I have tested it on Windows and it works, but PowerShell is annoying with the `@` signs, so you have to quote them like `PS C:\Users\pecific007> tip project show '@all'`).
 
 ### Usage:
 
@@ -130,7 +131,7 @@ These steps are for installation on bash/zsh.
     ```
 - When done run the following command to install:
     ```bash
-    ~/tip/$ cargo install --path . --locked
+    ~/tip/$ cargo install --path .
     ```
 - Once it installs, make sure your `$PATH` variable has `$HOME/.cargo/bin`. If not, add this to your `.bashrc` or `.zshrc`:
     ```bash

@@ -44,7 +44,7 @@ impl std::fmt::Display for ParsingErr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidDatatype(dt) => write!(f, "Invalid datatype: {dt}"),
-            Self::InvalidColumn(c) => write!(f, "Invalid clumn: {c}"),
+            Self::InvalidColumn(c) => write!(f, "Invalid column: {c}"),
             Self::MissingField(fd) => write!(f, "Missing Field: {fd}"),
             Self::ExpectedDatatype { expected, provided } => write!(
                 f,
