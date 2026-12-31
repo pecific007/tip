@@ -184,43 +184,32 @@ impl fmt::Display for TipFile {
 
 impl ParseFile {
     fn parse_file(content: &str) -> HashMap<String, String> {
+        /*
+         * Synax: - The key-value pair needs to be on the same line as the variable name.
+         *        - Values can contain '@' signs like '@title: fix error with @project' without it throwing errors
+         *        - Colons are allowed in the values as well like '@title: fix: @project'
+         *        - The colon being allowed is good for `@path` on windows. Previously a path like `@path:C:\Users\pecific007\imgv`
+         *          would lose the colon `@path:C\Users\pecific007\imgv` after running the update command.
+         */
         let mut values = HashMap::new();
-        let mut buffer_val = String::new();
-        let mut buffer_var = String::new();
-        let mut is_var = false;
-        let mut is_val = false;
-        for ch in content.chars() {
-            match ch {
-                Self::TOKEN_VARIABLE => {
-                    if is_val {
-                        values.insert(buffer_var.trim().to_string(), buffer_val.trim().to_string());
-                    }
-                    if !is_var {
-                        is_var = true;
-                        is_val = false;
-                        buffer_var.clear();
-                    }
+        for line in content.lines() {
+            let mut kv: Vec<&str> = vec![]; // line.split(':').collect();
+            let mut key_start = 0;
+            let mut key_done = false;
+            line.chars().enumerate().for_each(|(i, ch)| {
+                if ch == Self::TOKEN_START && !key_done {
+                    key_start = i + 1;
+                } else if ch == Self::TOKEN_ASSIGNMENT && !key_done {
+                    kv.push(&line[key_start..i]);
+                    key_start = i + 1;
+                    key_done = true;
                 }
-                Self::TOKEN_ASSIGNMENT => {
-                    if !is_val {
-                        is_val = true;
-                        is_var = false;
-                        buffer_val.clear();
-                    }
-                }
-                '\n' => {
-                    values.insert(buffer_var.clone(), buffer_val.clone());
-                }
-                c => {
-                    if is_var {
-                        assert!(!is_val, "is_var and is_val are both true.");
-                        buffer_var.push(c);
-                    } else if is_val {
-                        assert!(!is_var, "is_val and is_var are both true.");
-                        buffer_val.push(c);
-                    }
-                }
+            });
+            kv.push(&line[key_start..]);
+            if kv.is_empty() || kv.len() != 2 {
+                continue;
             }
+            values.insert(kv[0].trim().to_string(), kv[1].trim().to_string());
         }
         values
     }
@@ -598,7 +587,7 @@ mod test {
     }
     #[test]
     fn test_parse_file_works_v2() {
-        let content = "@\ntitle:test\n\n@ critical\n :\n 10\n\n@done:\nfalse\n\n";
+        let content = "@title:test\n\n@ critical : 10\n\n@done:false\n\n@random @key: ramdom value";
         let tip_got = ParseFile::parse_tip_file(content, 1);
         let tip_want = TipFile {
             id: TipColTypes::Id(1),

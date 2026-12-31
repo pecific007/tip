@@ -86,7 +86,7 @@ pub struct TipCli {
 pub struct ParseFile;
 
 impl ParseFile {
-    pub const TOKEN_VARIABLE: char = '@';
+    pub const TOKEN_START: char = '@';
     pub const TOKEN_ASSIGNMENT: char = ':';
 }
 
