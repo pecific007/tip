@@ -66,7 +66,7 @@ impl std::fmt::Display for Error {
             Self::WriteFileErr(err) => write!(f, "Couldn't write to file: {err}"),
             Self::RenameFileErr(err) => write!(f, "Couldn't rename file: {err}"),
             Self::OpenFileErr(err) => write!(f, "Couldn't open file: {err}"),
-            Self::ParseErr(err) => write!(f, "{err}"),
+            Self::ParseErr(err) => write!(f, "Parsing Error: {err}"),
             Self::ValueErr { expected, provided } => {
                 write!(
                     f,

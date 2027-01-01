@@ -13,7 +13,7 @@ impl TipCli {
     pub fn init(cmd_args: &[String]) -> Result<Self, Error> {
         let _thing: Error;
         let home_dir = match env::home_dir() {
-            Some(path) => format!("{}", path.display()),
+            Some(path) => path.display().to_string(),
             _ => return Err(DirNotFoundErr(String::from("Home"))),
         };
         let tip_dir = format!("{home_dir}/.tip");
@@ -63,14 +63,14 @@ impl TipCli {
                         list: Some(r),
                         action: CursorRes::ShowAll,
                     }),
-                    Err(e) => Err(Error::FuncErr(FunctionErr::PerformingError(format!("{e}")))),
+                    Err(e) => Err(e),
                 },
                 FunctionTypes::Where => match self.show_tips_where() {
                     Ok(r) => Ok(Cursor {
                         list: Some(r),
                         action: CursorRes::ShowWhere,
                     }),
-                    Err(e) => Err(Error::FuncErr(FunctionErr::PerformingError(format!("{e}")))),
+                    Err(e) => Err(e),
                 },
                 other => Err(Error::CmdErr(CommandErr::InvalidFunction(
                     other.to_string(),
@@ -138,7 +138,7 @@ impl TipCli {
             }
             title.push(' ');
         });
-        meta_parsed.update_meta_for_new_tip(self)?;
+        meta_parsed.increment_meta_count(self)?;
         let mut new_tip_file = fs::File::create(new_tip_file_path)
             .map_err(|_| CreateFileErr("tip file".to_string()))?;
         let new_file_content = format!(
@@ -180,6 +180,10 @@ impl TipCli {
             let file_content = fs::read_to_string(format!("{}/{:03}.tip", path, i))
                 .map_err(|e| OpenFileErr(format!("tip file: {e}")))?;
             let file_parsed = ParseFile::parse_tip_file(file_content.as_str(), i)?;
+            // This is temporary. I'm sure it'll be easier once the expression parsing logic is improved
+            if file_parsed.done == TipColTypes::Done(true) {
+                continue;
+            }
             if expr.operator == Condition::AND {
                 let lt_con =
                     Condition::compare(*expr.lhs.get_val_condition()?, file_parsed.clone())?;
@@ -270,7 +274,7 @@ impl TipCli {
             let mut new_tip_file = fs::File::create(&new_tip_file_path)
                 .map_err(|_| CreateFileErr("tip file".to_string()))?;
             new_tip_file
-                .write_all(format!("{}", new_content).as_bytes())
+                .write_all(new_content.to_string().as_bytes())
                 .map_err(|e| CreateFileErr(format!("new tip file: {e}")))?;
             fs::rename(&new_tip_file_path, &og_tip_file_path)
                 .map_err(|e| RenameFileErr(format!("temp tip file: {e}")))?;
@@ -298,7 +302,7 @@ mod test {
         let tip_cli = TipCli::init(&args).expect("init failed");
         let command = Command::new("create", "@project", vec![]).expect("command new failed");
         let home_dir = match env::home_dir() {
-            Some(path) => format!("{}", path.display()),
+            Some(path) => path.display().to_string(),
             _ => panic!("Home Directory not found!"),
         };
         let tip_dir = format!("{home_dir}/.tip");

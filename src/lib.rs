@@ -155,16 +155,30 @@ impl Command {
     }
 }
 
+impl fmt::Display for TipMeta {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(
+            format!(
+                "@title:{}\n@critical:{}\n@done:{}\n",
+                self.project, self.path, self.count
+            )
+            .as_str(),
+        )
+    }
+}
+
 impl TipMeta {
-    pub fn update_meta_for_new_tip(&mut self, tip_cli: &TipCli) -> Result<(), Error> {
+    pub fn increment_meta_count(&mut self, tip_cli: &TipCli) -> Result<(), Error> {
         let path = format!("{}/000.tip", tip_cli.get_full_path());
         let path_tmp = format!("{path}.tmp");
         self.count += 1;
-        let meta_data = format!(
-            "@project:{}\n@path:{}\n@count:{}\n",
-            self.project, self.path, self.count,
-        );
-        fs::write(&path_tmp, &meta_data).map_err(|e| OpenFileErr(format!("meta file: {e}")))?;
+        let meta_data = TipMeta {
+            project: self.project.clone(),
+            path: self.path.clone(),
+            count: self.count,
+        };
+        fs::write(&path_tmp, meta_data.to_string())
+            .map_err(|e| OpenFileErr(format!("meta file: {e}")))?;
         fs::rename(&path_tmp, &path).map_err(|e| RenameFileErr(format!("temp meta file: {e}")))?;
         Ok(())
     }

@@ -38,14 +38,14 @@ fn main() {
         println!("              args {:?}", args[4..].to_vec());
     }
     let tip_cli = TipCli::init(&args).unwrap_or_else(|e| {
-        eprintln!("Error: TipCli::init failed: {e}");
+        eprintln!("Error TipCli::init: {e}");
         process::exit(1);
     });
     if debug {
         println!("{:?}\n", tip_cli);
     }
     let cursor = tip_cli.perform().unwrap_or_else(|e| {
-        eprintln!("Error: TipCli::perform failed: {e}");
+        eprintln!("Error TipCli::perform: {e}");
         usage();
         process::exit(1);
     });

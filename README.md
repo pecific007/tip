@@ -2,8 +2,8 @@
 ![License](https://img.shields.io/badge/license-BSD_2_Clause-blue.svg) \
 TIP: TODOs-Issues-Progress \
 It is a todo/issue tracker inspired by [tatr](https://github.com/tsoding/tatr). \
-It is primarily made for and tested on Linux ([Arch](https://archlinux.org/) btw). It passes the tests on macOS (in CI) and Windows
-(I have tested it on Windows and it works, but PowerShell is annoying with the `@` signs, so you have to quote them like `PS C:\Users\pecific007> tip project show '@all'`).
+It is primarily made for and tested on Linux ([Arch](https://archlinux.org/) btw). It passes the tests on macOS (in CI) and Windows \
+(I have tested it on Windows and it works, but PowerShell is annoying with the `@` signs, so you have to quote them like `PS C:\> tip project show '@all'`).
 
 ### Usage:
 
@@ -54,9 +54,34 @@ Results:
 @id: 001 | @title: Add file explorer | @critical: 8 | @done: true
 ```
 
+### Examples:
+1) This will create a new project called imgv
+    ```console
+    $ tip imgv create @project
+    ```
+
+2) This will create a new tip with title = 'fix bug in main.c at line 30' and critical = 10
+    ```console
+    $ tip imgv create @tip 10 'fix bug in main.c at line 30'
+    ```
+
+3) This will show all the tips within `$HOME/.tip/imgv/` directory where `@done:false`
+    ```console
+    $ tip imgv show @all
+    ```
+
+4) This will show all the tips where the condition is true
+    ```console
+    $ tip imgv show @where title is 'Hello world' and critical lt 4
+    ```
+
+4) This will update one value for the tips where the condition is true
+    ```console
+    $ tip imgv update @set critical:3 @where id is 1
+    ```
+
 This will create a directory `$HOME/.tip/` (`tip_dir`) where `$HOME` is an environment variable (in UNIX /home/&lt;username&gt;). \
 Creating a new project it will create a new directory as the same name as the project in the `tip_dir` so for this example it will create a directory `tip_dir/imgv`. And it will also create a `000.tip` file that will contain the meta-data about the project like the location of the project etc.
-\
 
 - The `000.tip` file will have this data:
   ```tip
@@ -89,51 +114,28 @@ Adding a new `tip` will create a file in the project file (`tip_dir/imgv`) with 
 - [x] separate into crates and modules
 - [x] decide on a good structure for providing command lines arguments
 
-### Examples:
-1) This will create a new project called imgv
-    ```console
-    $ tip imgv create @project
-    ```
-
-2) This will create a new tip with title = 'fix bug in main.c at line 30' and critical = 10
-    ```console
-    $ tip imgv create @tip 10 'fix bug in main.c at line 30'
-    ```
-
-3) This will show all the tips within `$HOME/.tip/imgv/` directory where `@done:false`
-    ```console
-    $ tip imgv show @all
-    ```
-
-4) This will show all the tips where the condition is true
-    ```console
-    $ tip imgv show @where title is 'Hello world' and critical lt 4
-    ```
-
-4) This will update one value for the tips where the condition is true
-    ```console
-    $ tip imgv update @set critical:3 @where id is 1
-    ```
-
 ## Installation:
 
-These are the steps to install this project on your Linux Distro. \
+These are the steps to install this project on your machine.
 Make sure you have already installed:
-1. [Git](https://git-scm.com)
-2. [Rust programming language](https://rust-lang.org)
-3. Cargo - Rust package manager
+- [Git](https://git-scm.com)
+- [Rust programming language](https://rust-lang.org)
+- Cargo - Rust package manager
 
-These steps are for installation on bash/zsh.
-- Clone the [repository](https://github.com/pecific007/tip.git)
-- Build the project and make sure it works as expected using cargo:
+### Steps:
+1. Clone the [repository](https://github.com/pecific007/tip.git) and cd into the repo (`cd ./tip`)
+2. Build the project and make sure it works as expected using cargo:
     ```bash
     ~/tip/$ cargo build
+    ~/tip/$ cargo test
+    ~/tip/$ cargo run
     ```
-- When done run the following command to install:
+3. After that, run the following command to install:
     ```bash
     ~/tip/$ cargo install --path .
     ```
-- Once it installs, make sure your `$PATH` variable has `$HOME/.cargo/bin`. If not, add this to your `.bashrc` or `.zshrc`:
+4. Once it installs, make sure your `$PATH` has `$HOME/.cargo/bin`. If not, add this to your `.bashrc` or `.zshrc`:
     ```bash
     export PATH="$HOME/.cargo/bin:$PATH"
     ```
+    On Windows you have to go to 'Edit Environment Variables' and add the path (`%USERPROFILE%/.cargo/bin`).
