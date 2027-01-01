@@ -159,7 +159,7 @@ impl fmt::Display for TipMeta {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(
             format!(
-                "@title:{}\n@critical:{}\n@done:{}\n",
+                "@project:{}\n@path:{}\n@count:{}\n",
                 self.project, self.path, self.count
             )
             .as_str(),
